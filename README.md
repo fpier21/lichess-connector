@@ -9,3 +9,7 @@ Indirizzo: https://fpier21.github.io/lichess-connector/
 - **Esplora**: albero delle tue partite su una scacchiera, con le frecce delle mosse giocate (rosse = vanno male), la valutazione del cloud di Lichess e i link alle partite.
 
 Codice in JavaScript senza build (`js/`). `vendor/lib.js` contiene chess.js (BSD-2) e chessground (GPL-3.0): si ricostruisce con `dev/build-vendor.sh`.
+
+## Aggiornamenti
+
+Prima di ogni commit che cambia l'app lancia `python3 dev/bump-version.py`: cambia `VERSION` in `sw.js` e sui telefoni compare l'avviso “Nuova versione disponibile → Aggiorna”.

@@ -523,4 +523,51 @@ function toast(msg) {
   render();
 })();
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+// ---------------- aggiornamenti ----------------
+// Quando è pronta una nuova versione compare un avviso; toccando "Aggiorna" la si usa subito.
+function setupUpdates(reg) {
+  let reloading = false;
+  const show = (worker) => {
+    if (!worker || !navigator.serviceWorker.controller || $('#update')) return;
+    const bar = document.createElement('div');
+    bar.id = 'update';
+    bar.setAttribute('role', 'status');
+    bar.innerHTML = '<span>Nuova versione disponibile</span><button>Aggiorna</button>';
+    const btn = $('button', bar);
+    btn.addEventListener('click', () => {
+      if (S.busy && !window.confirmUpdate) {
+        window.confirmUpdate = true;
+        btn.textContent = 'Interrompe il download: tocca ancora';
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = 'Aggiorno…';
+      reloading = true;
+      S.busy?.ctrl.abort();
+      worker.postMessage({ type: 'SKIP_WAITING' });
+      setTimeout(() => location.reload(), 4000); // per sicurezza
+    });
+    document.body.appendChild(bar);
+    requestAnimationFrame(() => bar.classList.add('show'));
+  };
+  const watch = (worker) => {
+    if (!worker) return;
+    // mostra l'avviso solo se la nuova versione resta davvero in attesa
+    const maybe = () => setTimeout(() => { if (reg.waiting === worker) show(worker); }, 800);
+    if (worker.state === 'installed') maybe();
+    else worker.addEventListener('statechange', () => { if (worker.state === 'installed') maybe(); });
+  };
+  watch(reg.waiting);
+  watch(reg.installing);
+  reg.addEventListener('updatefound', () => watch(reg.installing));
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (reloading) location.reload(); });
+  // un'app installata resta aperta a lungo: controlla gli aggiornamenti quando torna in primo piano
+  let last = Date.now();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && Date.now() - last > 60_000) { last = Date.now(); reg.update().catch(() => {}); }
+  });
+}
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(setupUpdates).catch(() => {});
+}
